@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مغامرة الفتحة - بطاقات القراءة</title>
+    <!-- تحميل خط Cairo للواجهة وخط Amiri (خط نسخ واضح جداً ومثالي للتشكيل) -->
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Cairo:wght@600;700;900&display=swap" rel="stylesheet">
+    <!-- تحميل Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #fef3c7 100%);
+            min-height: 100vh;
+            margin: 0;
+        }
+        /* تمييز الفتحة والخط النسخ الواضح للحروف والكلمات */
+        .fatha-text {
+            font-family: 'Amiri', serif;
+            line-height: 2.2;
+            letter-spacing: 3px;
+            padding-top: 15px;
+            padding-bottom: 10px;
+        }
+        /* خط نسخ واضح لمربعات التهجئة في الخلف */
+        .fatha-box {
+            font-family: 'Amiri', serif;
+            line-height: 1.8;
+            padding-top: 8px;
+        }
+
+        /* تأثيرات ثلاثية الأبعاد لقلب البطاقة */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+        .card-flipped {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 2rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .card-back {
+            transform: rotateY(180deg);
+            background: linear-gradient(135deg, #fffbeb 0%, #fde68a 100%);
+        }
+
+        /* أزرار بأسلوب الألعاب */
+        .game-btn {
+            transition: all 0.15s ease;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.15);
+        }
+        .game-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.15);
+        }
+
+        /* تمييز الفتحة بلون مختلف */
+        .fatha-text {
+            line-height: 1.8;
+            letter-spacing: 2px;
+        }
+
+        /* حركة احتفالية للنجوم */
+        @keyframes pop {
+            0% { transform: scale(0.8); opacity: 0; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: pop 0.4s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-4 sm:p-6">
+
+    <!-- الهيدر وشريط التقدم -->
+    <header class="w-full max-w-2xl flex flex-col items-center gap-4 mb-4">
+        <div class="w-full flex items-center justify-between bg-white/80 backdrop-blur-sm px-5 py-3 rounded-3xl shadow-md border-2 border-white">
+            <div class="flex items-center gap-2">
+                <span class="text-3xl">🌟</span>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-black text-sky-700 leading-tight">مغامرة الفتحة</h1>
+                    <p class="text-xs sm:text-sm font-bold text-amber-600">الحروف من (أَ) إلى (زَ)</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 bg-amber-100 px-4 py-1.5 rounded-2xl border-2 border-amber-300">
+                <span class="text-xl">🏆</span>
+                <span id="scoreDisplay" class="text-xl font-black text-amber-700">0</span>
+            </div>
+        </div>
+
+        <!-- أزرار اختيار المستوى -->
+        <div class="w-full grid grid-cols-3 gap-2 sm:gap-4">
+            <button onclick="setMode('letters')" id="tab-letters" class="game-btn py-2.5 sm:py-3 px-2 rounded-2xl font-black text-sm sm:text-base bg-sky-500 text-white border-2 border-sky-600">
+                1️⃣ الحروف
+            </button>
+            <button onclick="setMode('syllables')" id="tab-syllables" class="game-btn py-2.5 sm:py-3 px-2 rounded-2xl font-black text-sm sm:text-base bg-white text-slate-600 border-2 border-slate-200">
+                2️⃣ مقطعين
+            </button>
+            <button onclick="setMode('words')" id="tab-words" class="game-btn py-2.5 sm:py-3 px-2 rounded-2xl font-black text-sm sm:text-base bg-white text-slate-600 border-2 border-slate-200">
+                3️⃣ ثلاث حروف
+            </button>
+        </div>
+    </header>
+
+    <!-- منطقة البطاقة التعليمية -->
+    <main class="w-full max-w-md flex-1 flex flex-col items-center justify-center my-2">
+        <!-- عداد البطاقات -->
+        <div class="w-full flex justify-between items-center px-2 mb-2 text-sm font-bold text-slate-600">
+            <span id="cardCounter">بطاقة 1 من 11</span>
+            <button onclick="shuffleDeck()" class="flex items-center gap-1 bg-white/80 hover:bg-white px-3 py-1 rounded-xl shadow-sm text-sky-700 transition">
+                🔀 خلط البطاقات
+            </button>
+        </div>
+
+        <!-- البطاقة ثلاثية الأبعاد -->
+        <div class="w-full h-72 sm:h-80 perspective-1000" onclick="flipCard()">
+            <div id="flashcard" class="card-inner">
+                <!-- الوجه الأمامي -->
+                <div class="card-front bg-white border-4 border-sky-400 p-6">
+                    <span id="modeBadge" class="absolute top-4 right-4 bg-sky-100 text-sky-700 text-xs font-black px-3 py-1 rounded-full">
+                        حرف بالفتح
+                    </span>
+                    <div class="absolute top-4 left-4 flex items-center gap-2">
+                        <button onclick="event.stopPropagation(); speakCurrent();" title="استمع للنطق" class="bg-amber-100 hover:bg-amber-200 text-amber-700 w-10 h-10 rounded-full flex items-center justify-center text-xl shadow-sm transition active:scale-90">
+                            🔊
+                        </button>
+                        <button id="recordBtn" onclick="event.stopPropagation(); toggleRecording();" title="سجل صوتك" class="bg-rose-100 hover:bg-rose-200 text-rose-700 w-10 h-10 rounded-full flex items-center justify-center text-xl shadow-sm transition active:scale-90">
+                            🎙️
+                        </button>
+                    </div>
+                    
+                    <div id="cardMainText" class="fatha-text text-8xl sm:text-9xl font-black text-slate-800 drop-shadow-sm">
+                        أَ
+                    </div>
+                    
+                    <p class="mt-4 text-sm font-bold text-slate-400 flex items-center gap-1">
+                        👆 اضغط لقلب البطاقة والتدريب
+                    </p>
+                </div>
+
+                <!-- الوجه الخلفي -->
+                <div class="card-back border-4 border-amber-400 p-6">
+                    <span class="absolute top-4 right-4 bg-amber-200 text-amber-800 text-xs font-black px-3 py-1 rounded-full">
+                        التهجئة والتحليل
+                    </span>
+                    <div id="cardBreakdown" class="flex items-center justify-center gap-2 sm:gap-3 flex-wrap mb-4">
+                        <!-- يتم توليد المربعات هنا -->
+                    </div>
+                    <div id="cardHint" class="text-lg sm:text-xl font-bold text-amber-800 bg-white/70 px-5 py-2 rounded-2xl shadow-inner text-center">
+                        افتح فمك عند نطق الحرف
+                    </div>
+                    <div class="mt-5 flex items-center gap-2">
+                        <button onclick="event.stopPropagation(); speakCurrent();" class="game-btn bg-amber-500 text-white px-5 py-2 rounded-2xl font-black text-sm sm:text-base flex items-center gap-2">
+                            🔊 اسمعها
+                        </button>
+                        <button id="deleteAudioBtn" onclick="event.stopPropagation(); deleteRecording();" class="hidden game-btn bg-rose-500 text-white px-4 py-2 rounded-2xl font-black text-sm sm:text-base flex items-center gap-1" title="حذف التسجيل الصوتي">
+                            🗑️ حذف صوتي
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- أزرار التقييم والتحكم (خارج البطاقة) -->
+        <div class="w-full flex flex-col gap-3 mt-6">
+            <button onclick="markAsRead()" class="game-btn w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xl border-2 border-emerald-600 flex items-center justify-center gap-2">
+                ✅ قرأتها بنجاح (+1 نجمة)
+            </button>
+
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="prevCard()" class="game-btn py-3 rounded-2xl bg-white text-slate-700 font-black text-lg border-2 border-slate-200 flex items-center justify-center gap-2">
+                    ➡️ السابق
+                </button>
+                <button onclick="nextCard()" class="game-btn py-3 rounded-2xl bg-sky-500 text-white font-black text-lg border-2 border-sky-600 flex items-center justify-center gap-2">
+                    التالي ⬅️
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- تذييل الصفحة (Footer) -->
+    <footer class="w-full max-w-2xl text-center mt-6 mb-2 flex flex-col items-center gap-2">
+        <div class="inline-block bg-white/70 backdrop-blur-sm px-6 py-2 rounded-full border-2 border-white shadow-sm">
+            <p class="text-sm sm:text-base font-black text-sky-800">
+                إعداد وتصميم: <span class="text-amber-600">الأستاذ/ حذيفة محجوب</span> ✨
+            </p>
+        </div>
+        <!-- زر استيراد الأصوات من ملف index.html القديم -->
+        <label class="cursor-pointer bg-white/60 hover:bg-white text-slate-600 hover:text-sky-700 text-xs font-bold px-4 py-1.5 rounded-full border border-slate-200 shadow-sm transition flex items-center gap-1">
+            📥 استيراد أصواتي من ملف index.html القديم
+            <input type="file" accept=".html,.htm" class="hidden" onchange="importAudioFromOldHtml(event)">
+        </label>
+    </footer>
+
+    <!-- رسالة تشجيعية منبثقة (بدلاً من alert) -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-emerald-500 text-white px-6 py-3 rounded-full font-black text-lg shadow-xl opacity-0 pointer-events-none transition-all duration-300 z-50 flex items-center gap-2">
+        🎉 أحسنت يا بطل!
+    </div>
+
+    <script>
+        // ==========================================
+        // بنك البيانات: الحروف من (أ) إلى (ز) بالفتح فقط
+        // ==========================================
+        const dataBank = {
+            letters: [
+                { text: "أَ", parts: ["أَ"], hint: "أَلِف فتحة.. أَ" },
+                { text: "بَ", parts: ["بَ"], hint: "بَاء فتحة.. بَ" },
+                { text: "تَ", parts: ["تَ"], hint: "تَاء فتحة.. تَ" },
+                { text: "ثَ", parts: ["ثَ"], hint: "ثَاء فتحة.. ثَ (أخرج طرف لسانك)" },
+                { text: "جَ", parts: ["جَ"], hint: "جِيم فتحة.. جَ" },
+                { text: "حَ", parts: ["حَ"], hint: "حَاء فتحة.. حَ" },
+                { text: "خَ", parts: ["خَ"], hint: "خَاء فتحة.. خَ" },
+                { text: "دَ", parts: ["دَ"], hint: "دَال فتحة.. دَ" },
+                { text: "ذَ", parts: ["ذَ"], hint: "ذَال فتحة.. ذَ (أخرج طرف لسانك)" },
+                { text: "رَ", parts: ["رَ"], hint: "رَاء فتحة.. رَ" },
+                { text: "زَ", parts: ["زَ"], hint: "زَاي فتحة.. زَ" }
+            ],
+            syllables: [
+                // تدريبات كثيرة على مقاطع من حرفين من (أ) إلى (ز) بالفتح فقط (مع تطويل لتوضيح الحروف للطفل)
+                { text: "ثَــجَ", parts: ["ثَ", "جَ"], hint: "انطق المقطعين بسرعة معاً" },
+                { text: "خَــدَ", parts: ["خَ", "دَ"], hint: "خَـ + دَ = خَدَ" },
+                { text: "رَجَ", parts: ["رَ", "جَ"], hint: "رَ + جَ = رَجَ" },
+                { text: "أَبَ", parts: ["أَ", "بَ"], hint: "أَ + بَ = أَبَ" },
+                { text: "بَــتَ", parts: ["بَ", "تَ"], hint: "بَ + تَ = بَتَ" },
+                { text: "تَــجَ", parts: ["تَ", "جَ"], hint: "تَ + جَ = تَجَ" },
+                { text: "ثَــبَ", parts: ["ثَ", "بَ"], hint: "ثَ + بَ = ثَبَ" },
+                { text: "جَــحَ", parts: ["جَ", "حَ"], hint: "جَ + حَ = جَحَ" },
+                { text: "حَــدَ", parts: ["حَ", "دَ"], hint: "حَ + دَ = حَدَ" },
+                { text: "دَخَ", parts: ["دَ", "خَ"], hint: "دَ + خَ = دَخَ" },
+                { text: "ذَبَ", parts: ["ذَ", "بَ"], hint: "ذَ + بَ = ذَبَ" },
+                { text: "رَزَ", parts: ["رَ", "زَ"], hint: "رَ + زَ = رَزَ" },
+                { text: "زَجَ", parts: ["زَ", "جَ"], hint: "زَ + جَ = زَجَ" },
+                { text: "أَخَ", parts: ["أَ", "خَ"], hint: "أَ + خَ = أَخَ" },
+                { text: "بَــذَ", parts: ["بَ", "ذَ"], hint: "بَ + ذَ = بَذَ" },
+                { text: "تَــرَ", parts: ["تَ", "رَ"], hint: "تَ + رَ = تَرَ" },
+                { text: "حَــزَ", parts: ["حَ", "زَ"], hint: "حَ + زَ = حَزَ" },
+                { text: "خَــرَ", parts: ["خَ", "رَ"], hint: "خَ + رَ = خَرَ" },
+                { text: "دَرَ", parts: ["دَ", "رَ"], hint: "دَ + رَ = دَرَ" },
+                { text: "ذَرَ", parts: ["ذَ", "رَ"], hint: "ذَ + رَ = ذَرَ" },
+                { text: "أَدَ", parts: ["أَ", "دَ"], hint: "أَ + دَ = أَدَ" },
+                { text: "بَــرَ", parts: ["بَ", "رَ"], hint: "بَ + رَ = بَرَ" },
+                { text: "جَــرَ", parts: ["جَ", "رَ"], hint: "جَ + رَ = جَرَ" },
+                { text: "زَرَ", parts: ["زَ", "رَ"], hint: "زَ + رَ = زَرَ" },
+                { text: "خَــبَ", parts: ["خَ", "بَ"], hint: "خَ + بَ = خَبَ" },
+                { text: "ثَــرَ", parts: ["ثَ", "رَ"], hint: "ثَ + رَ = ثَرَ" }
+            ],
+            words: [
+                // كلمات من 3 حروف مكونة حصرياً من الحروف (أ ب ت ث ج ح خ د ذ ر ز) بالفتح فقط (مع تطويل لتوضيح الحروف)
+                { text: "ثَــبَــتَ", parts: ["ثَ", "بَ", "تَ"], hint: "ثَبَـ + تَ = ثَبَتَ" },
+                { text: "جَــحَــدَ", parts: ["جَ", "حَ", "دَ"], hint: "جَحَـ + دَ = جَحَدَ" },
+                { text: "رَجَــبَ", parts: ["رَ", "جَ", "بَ"], hint: "رَجَـ + بَ = رَجَبَ" },
+                { text: "دَخَــرَ", parts: ["دَ", "خَ", "رَ"], hint: "دَخَـ + رَ = دَخَرَ" },
+                { text: "أَخَــذَ", parts: ["أَ", "خَ", "ذَ"], hint: "أَخَـ + ذَ = أَخَذَ" },
+                { text: "بَــذَرَ", parts: ["بَ", "ذَ", "رَ"], hint: "بَذَـ + رَ = بَذَرَ" },
+                { text: "خَــبَــزَ", parts: ["خَ", "بَ", "زَ"], hint: "خَبَـ + زَ = خَبَزَ" },
+                { text: "تَــجَــرَ", parts: ["تَ", "جَ", "رَ"], hint: "تَجَـ + رَ = تَجَرَ" },
+                { text: "جَــرَحَ", parts: ["جَ", "رَ", "حَ"], hint: "جَرَ + حَ = جَرَحَ" },
+                { text: "حَــذَرَ", parts: ["حَ", "ذَ", "رَ"], hint: "حَذَ + رَ = حَذَرَ" },
+                { text: "خَــرَجَ", parts: ["خَ", "رَ", "جَ"], hint: "خَرَ + جَ = خَرَجَ" },
+                { text: "دَرَجَ", parts: ["دَ", "رَ", "جَ"], hint: "دَرَ + جَ = دَرَجَ" },
+                { text: "ذَبَــحَ", parts: ["ذَ", "بَ", "حَ"], hint: "ذَبَـ + حَ = ذَبَحَ" },
+                { text: "رَبَــحَ", parts: ["رَ", "بَ", "حَ"], hint: "رَبَـ + حَ = رَبَحَ" },
+                { text: "زَجَــرَ", parts: ["زَ", "جَ", "رَ"], hint: "زَجَـ + رَ = زَجَرَ" },
+                { text: "بَــخَــتَ", parts: ["بَ", "خَ", "تَ"], hint: "بَخَـ + تَ = بَخَتَ" },
+                { text: "تَــبَــرَ", parts: ["تَ", "بَ", "رَ"], hint: "تَبَـ + رَ = تَبَرَ" },
+                { text: "جَــبَــرَ", parts: ["جَ", "بَ", "رَ"], hint: "جَبَـ + رَ = جَبَرَ" },
+                { text: "حَــجَــرَ", parts: ["حَ", "جَ", "رَ"], hint: "حَجَـ + رَ = حَجَرَ" },
+                { text: "خَــدَرَ", parts: ["خَ", "دَ", "رَ"], hint: "خَدَ + رَ = خَدَرَ" },
+                { text: "دَبَــرَ", parts: ["دَ", "بَ", "رَ"], hint: "دَبَـ + رَ = دَبَرَ" },
+                { text: "ذَرَبَ", parts: ["ذَ", "رَ", "بَ"], hint: "ذَرَ + بَ = ذَرَبَ" },
+                { text: "رَزَحَ", parts: ["رَ", "زَ", "حَ"], hint: "رَزَ + حَ = رَزَحَ" },
+                { text: "زَحَــرَ", parts: ["زَ", "حَ", "رَ"], hint: "زَحَـ + رَ = زَحَرَ" },
+                { text: "أَدَبَ", parts: ["أَ", "دَ", "بَ"], hint: "أَدَ + بَ = أَدَبَ" },
+                { text: "بَــدَرَ", parts: ["بَ", "دَ", "رَ"], hint: "بَدَ + رَ = بَدَرَ" },
+                { text: "ثَــرَبَ", parts: ["ثَ", "رَ", "بَ"], hint: "ثَرَ + بَ = ثَرَبَ" },
+                { text: "جَــذَبَ", parts: ["جَ", "ذَ", "بَ"], hint: "جَذَ + بَ = جَذَبَ" }
+            ]
+        };
+
+        // حالة اللعبة
+        let currentMode = 'letters';
+        let currentList = [...dataBank.letters];
+        let currentIndex = 0;
+        let isFlipped = false;
+        let score = 0;
+
+        // متغيرات تسجيل الصوت الشخصي
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let isRecording = false;
+        let customRecordings = {}; // حفظ التسجيلات في الذاكرة للوصول السريع
+
+        // تحميل الأصوات المدمجة داخل الملف (عند رفعه على GitHub) ثم دمجها مع المحفوظات محلياً
+        const embeddedRecordings = /*__EMBEDDED_AUDIO_START__*/{}/*__EMBEDDED_AUDIO_END__*/;
+        customRecordings = { ...embeddedRecordings };
+
+        try {
+            const saved = localStorage.getItem('fatha_custom_recordings');
+            if (saved) customRecordings = { ...customRecordings, ...JSON.parse(saved) };
+        } catch (e) {}
+
+        // عناصر DOM
+        const flashcardEl = document.getElementById('flashcard');
+        const mainTextEl = document.getElementById('cardMainText');
+        const breakdownEl = document.getElementById('cardBreakdown');
+        const hintEl = document.getElementById('cardHint');
+        const counterEl = document.getElementById('cardCounter');
+        const modeBadgeEl = document.getElementById('modeBadge');
+        const scoreEl = document.getElementById('scoreDisplay');
+        const toastEl = document.getElementById('toast');
+        const recordBtnEl = document.getElementById('recordBtn');
+        const deleteAudioBtnEl = document.getElementById('deleteAudioBtn');
+
+        // ==========================================
+        // دالة تشغيل صوت تشجيعي بسيط باستخدام Web Audio API
+        // ==========================================
+        function playSuccessSound() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // Do
+                osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1); // Mi
+                osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.2); // Sol
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.4);
+            } catch (e) {
+                // تجاهل الأخطاء إن لم يدعم المتصفح الصوت
+            }
+        }
+
+        // ==========================================
+        // دالة النطق الصوتي (تفضل صوتك المسجل ثم الصوت الآلي)
+        // ==========================================
+        function speakCurrent() {
+            const item = currentList[currentIndex];
+            const key = item.text;
+
+            // إذا كان هناك تسجيل بصوتك لهذه البطاقة، قم بتشغيله أولاً
+            if (customRecordings[key]) {
+                const audio = new Audio(customRecordings[key]);
+                audio.play().catch(() => {
+                    showToast("حدث خطأ أثناء تشغيل الصوت", "bg-rose-500");
+                });
+                return;
+            }
+
+            // وإلا استخدم النطق الآلي للمتصفح
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                // إزالة التطويل (ـ) قبل النطق الصوتي حتى ينطقها المتصفح بشكل طبيعي
+                const cleanText = item.text.replace(/ـ/g, '');
+                const utterance = new SpeechSynthesisUtterance(cleanText);
+                utterance.lang = 'ar-SA';
+                utterance.rate = 0.75; // سرعة بطيئة ومناسبة للأطفال
+                window.speechSynthesis.speak(utterance);
+            } else {
+                showToast("متصفحك لا يدعم النطق الصوتي", "bg-amber-500");
+            }
+        }
+
+        // ==========================================
+        // دوال تسجيل وحفظ وحذف الصوت الشخصي
+        // ==========================================
+        async function toggleRecording() {
+            const item = currentList[currentIndex];
+            const key = item.text;
+
+            if (isRecording) {
+                // إيقاف التسجيل الحالي
+                mediaRecorder.stop();
+                isRecording = false;
+                recordBtnEl.innerHTML = '🎙️';
+                recordBtnEl.className = "bg-rose-100 hover:bg-rose-200 text-rose-700 w-10 h-10 rounded-full flex items-center justify-center text-xl shadow-sm transition active:scale-90";
+                return;
+            }
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showToast("المتصفح لا يدعم تسجيل الصوت", "bg-rose-500");
+                return;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = (e) => {
+                    if (e.data.size > 0) audioChunks.push(e.data);
+                };
+
+                mediaRecorder.onstop = () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    const reader = new FileReader();
+                    reader.readAsDataURL(audioBlob);
+                    reader.onloadend = () => {
+                        customRecordings[key] = reader.result;
+                        try {
+                            localStorage.setItem('fatha_custom_recordings', JSON.stringify(customRecordings));
+                        } catch (err) {
+                            // في حال امتلاء ذاكرة المتصفح، يظل التسجيل يعمل خلال الجلسة الحالية
+                        }
+                        updateAudioButtons();
+                        showToast("تم حفظ صوتك بنجاح! 🎉", "bg-emerald-500");
+                    };
+                    // إيقاف الميكروفون لتحرير الجهاز
+                    stream.getTracks().forEach(track => track.stop());
+                };
+
+                mediaRecorder.start();
+                isRecording = true;
+                recordBtnEl.innerHTML = '⏹️';
+                recordBtnEl.className = "bg-rose-500 text-white w-10 h-10 rounded-full flex items-center justify-center text-xl shadow-md animate-pulse transition active:scale-90";
+                showToast("جارٍ التسجيل... اضغط ⏹️ للإيقاف", "bg-rose-500");
+            } catch (err) {
+                showToast("يرجى السماح باستخدام الميكروفون", "bg-amber-500");
+            }
+        }
+
+        function deleteRecording() {
+            const key = currentList[currentIndex].text;
+            delete customRecordings[key];
+            try {
+                localStorage.setItem('fatha_custom_recordings', JSON.stringify(customRecordings));
+            } catch (e) {}
+            updateAudioButtons();
+            showToast("تم حذف التسجيل، سيعمل الصوت الآلي", "bg-sky-500");
+        }
+
+        function updateAudioButtons() {
+            const key = currentList[currentIndex].text;
+            if (customRecordings[key]) {
+                deleteAudioBtnEl.classList.remove('hidden');
+            } else {
+                deleteAudioBtnEl.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // تبديل الوضع (حروف / مقطعين / ثلاث حروف)
+        // ==========================================
+        function setMode(mode) {
+            currentMode = mode;
+            currentList = [...dataBank[mode]];
+            currentIndex = 0;
+
+            // تحديث شكل التبويبات
+            ['letters', 'syllables', 'words'].forEach(m => {
+                const btn = document.getElementById(`tab-${m}`);
+                if (m === mode) {
+                    btn.className = "game-btn py-2.5 sm:py-3 px-2 rounded-2xl font-black text-sm sm:text-base bg-sky-500 text-white border-2 border-sky-600";
+                } else {
+                    btn.className = "game-btn py-2.5 sm:py-3 px-2 rounded-2xl font-black text-sm sm:text-base bg-white text-slate-600 border-2 border-slate-200";
+                }
+            });
+
+            renderCard();
+        }
+
+        // ==========================================
+        // رسم وتحديث محتوى البطاقة الحالية
+        // ==========================================
+        function renderCard() {
+            // إعادة البطاقة للوجه الأمامي عند التغيير
+            isFlipped = false;
+            flashcardEl.classList.remove('card-flipped');
+
+            const item = currentList[currentIndex];
+
+            // ضبط الشارة وحجم الخط حسب القسم
+            if (currentMode === 'letters') {
+                modeBadgeEl.textContent = "حرف بالفتح";
+                mainTextEl.className = "fatha-text text-8xl sm:text-9xl font-black text-slate-800 drop-shadow-sm";
+            } else if (currentMode === 'syllables') {
+                modeBadgeEl.textContent = "مقطع من حرفين";
+                mainTextEl.className = "fatha-text text-7xl sm:text-8xl font-black text-indigo-800 drop-shadow-sm";
+            } else {
+                modeBadgeEl.textContent = "كلمة من 3 حروف";
+                mainTextEl.className = "fatha-text text-6xl sm:text-7xl font-black text-emerald-800 drop-shadow-sm";
+            }
+
+            mainTextEl.textContent = item.text;
+            hintEl.textContent = item.hint;
+            counterEl.textContent = `بطاقة ${currentIndex + 1} من ${currentList.length}`;
+
+            // توليد مربعات التهجئة في الوجه الخلفي
+            breakdownEl.innerHTML = '';
+            item.parts.forEach((part, idx) => {
+                const box = document.createElement('div');
+                box.className = "fatha-box bg-white border-4 border-amber-400 text-slate-800 font-bold text-5xl sm:text-6xl w-20 h-20 sm:w-24 sm:h-24 rounded-2xl flex items-center justify-center shadow-md";
+                box.textContent = part;
+                breakdownEl.appendChild(box);
+
+                if (idx < item.parts.length - 1) {
+                    const plus = document.createElement('span');
+                    plus.className = "text-2xl font-black text-amber-600";
+                    plus.textContent = "+";
+                    breakdownEl.appendChild(plus);
+                }
+            });
+
+            // تحديث حالة أزرار التسجيل الصوتي للبطاقة الحالية
+            updateAudioButtons();
+        }
+
+        // قلب البطاقة
+        function flipCard() {
+            isFlipped = !isFlipped;
+            flashcardEl.classList.toggle('card-flipped', isFlipped);
+        }
+
+        // الانتقال للتالي والسابق
+        function nextCard() {
+            currentIndex = (currentIndex + 1) % currentList.length;
+            renderCard();
+        }
+
+        function prevCard() {
+            currentIndex = (currentIndex - 1 + currentList.length) % currentList.length;
+            renderCard();
+        }
+
+        // خلط البطاقات عشوائياً
+        function shuffleDeck() {
+            for (let i = currentList.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [currentList[i], currentList[j]] = [currentList[j], currentList[i]];
+            }
+            currentIndex = 0;
+            renderCard();
+            showToast("تم خلط البطاقات! 🔀", "bg-sky-500");
+        }
+
+        // مكافأة الطفل عند القراءة بنجاح
+        const praises = ["أحسنت يا بطل! 🌟", "ممتاز! قراءة رائعة 🎉", "بارك الله فيك! 🏆", "عبقري صغير! ✨"];
+        function markAsRead() {
+            score++;
+            scoreEl.textContent = score;
+            playSuccessSound();
+            const randomPraise = praises[Math.floor(Math.random() * praises.length)];
+            showToast(randomPraise, "bg-emerald-500");
+            
+            // الانتقال تلقائياً للبطاقة التالية بعد لحظة قصيرة
+            setTimeout(() => {
+                nextCard();
+            }, 600);
+        }
+
+        // عرض رسالة تشجيعية منبثقة
+        let toastTimer;
+        function showToast(msg, bgColor) {
+            clearTimeout(toastTimer);
+            toastEl.textContent = msg;
+            toastEl.className = `fixed top-20 left-1/2 -translate-x-1/2 ${bgColor} text-white px-6 py-3 rounded-full font-black text-lg shadow-xl transition-all duration-300 z-50 flex items-center gap-2 animate-pop`;
+            toastTimer = setTimeout(() => {
+                toastEl.classList.add('opacity-0');
+            }, 1500);
+        }
+
+        // دعم أزرار لوحة المفاتيح للتنقل السهل
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') nextCard();
+            if (e.key === 'ArrowRight') prevCard();
+            if (e.key === ' ') {
+                e.preventDefault();
+                flipCard();
+            }
+        });
+
+        // تشغيل اللعبة عند التحميل
+        window.onload = function() {
+            renderCard();
+        };
+
+        // ==========================================
+        // استيراد الأصوات المسجلة مباشرة من ملف index.html القديم
+        // ==========================================
+        function importAudioFromOldHtml(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const text = e.target.result;
+                const match = text.match(/\/\*__EMBEDDED_AUDIO_START__\*\/([\s\S]*?)\/\*__EMBEDDED_AUDIO_END__\*\//);
+                if (match && match[1]) {
+                    try {
+                        const imported = JSON.parse(match[1]);
+                        const count = Object.keys(imported).length;
+                        if (count === 0) {
+                            showToast("الملف لا يحتوي على أصوات مسجلة بعد!", "bg-amber-500");
+                            return;
+                        }
+                        customRecordings = { ...customRecordings, ...imported };
+                        try {
+                            localStorage.setItem('fatha_custom_recordings', JSON.stringify(customRecordings));
+                        } catch (err) {}
+                        updateAudioButtons();
+                        showToast(`تم استيراد ${count} صوت بنجاح! 🎉`, "bg-emerald-500");
+                    } catch (err) {
+                        showToast("حدث خطأ أثناء قراءة الأصوات من الملف", "bg-rose-500");
+                    }
+                } else {
+                    showToast("لم يتم العثور على أصوات مدمجة داخل هذا الملف", "bg-amber-500");
+                }
+            };
+            reader.readAsText(file);
+        }
+    </script>
+</body>
+</html>
